@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>📚 Словарь языка Зурган</title>
+    <style>
+        /* ===== ОБЩИЕ СТИЛИ ===== */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #f0f4f8;
+            color: #1a202c;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            text-align: center;
+            font-size: 2.5rem;
+            color: #2b6cb0;
+            margin-bottom: 5px;
+        }
+
+        h1 .highlight {
+            color: #e53e3e;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #4a5568;
+            margin-bottom: 30px;
+            font-size: 1.1rem;
+        }
+
+        /* ===== КАРТОЧКИ ===== */
+        .card {
+            background: white;
+            border-radius: 16px;
+            padding: 25px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+            margin-bottom: 25px;
+        }
+
+        .card h2 {
+            font-size: 1.3rem;
+            color: #2d3748;
+            margin-bottom: 15px;
+            border-bottom: 2px solid #e2e8f0;
+            padding-bottom: 10px;
+        }
+
+        /* ===== ФОРМА ДОБАВЛЕНИЯ ===== */
+        .form-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            align-items: flex-end;
+        }
+
+        .form-group {
+            flex: 1 1 180px;
+            min-width: 140px;
+        }
+
+        .form-group label {
+            display: block;
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: #4a5568;
+            margin-bottom: 4px;
+        }
+
+        .form-group input,
+        .form-group select {
+            width: 100%;
+            padding: 10px 12px;
+            border: 2px solid #e2e8f0;
+            border-radius: 10px;
+            font-size: 1rem;
+            transition: border-color 0.2s;
+            background: white;
+        }
+
+        .form-group input:focus,
+        .form-group select:focus {
+            outline: none;
+            border-color: #2b6cb0;
+        }
+
+        .btn {
+            padding: 10px 24px;
+            background: #2b6cb0;
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+            white-space: nowrap;
+        }
+
+        .btn:hover {
+            background: #1a4f8b;
+        }
+
+        .btn:active {
+            transform: scale(0.97);
+        }
+
+        .btn-success {
+            background: #38a169;
+        }
+
+        .btn-success:hover {
+            background: #2f855a;
+        }
+
+        .btn-danger {
+            background: #e53e3e;
+        }
+
+        .btn-danger:hover {
+            background: #c53030;
+        }
+
+        .btn-outline {
+            background: transparent;
+            color: #2b6cb0;
+            border: 2px solid #2b6cb0;
+        }
+
+        .btn-outline:hover {
+            background: #2b6cb0;
+            color: white;
+        }
+
+        /* ===== ПОИСК ===== */
+        .search-row {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .search-row .form-group {
+            flex: 3 1 250px;
+        }
+
+        .search-row .btn {
+            flex: 0 0 auto;
+        }
+
+        /* ===== РЕЗУЛЬТАТ ПОИСКА ===== */
+        .result-box {
+            margin-top: 15px;
+            padding: 15px 20px;
+            border-radius: 10px;
+            background: #ebf8ff;
+            border-left: 5px solid #2b6cb0;
+            display: none;
+        }
+
+        .result-box.show {
+            display: block;
+        }
+
+        .result-box .word-found {
+            font-weight: 700;
+            font-size: 1.2rem;
+            color: #2b6cb0;
+        }
+
+        .result-box .word-details {
+            margin-top: 5px;
+            color: #2d3748;
+        }
+
+        .result-box .suggestion {
+            margin-top: 10px;
+            color: #e53e3e;
+            font-weight: 600;
+        }
+
+        .result-item {
+            padding: 8px 0;
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+        .result-item:last-child {
+            border-bottom: none;
+        }
+
+        /* ===== БИБЛИОТЕКА ===== */
+        .library-controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 15px;
+            align-items: center;
+        }
+
+        .library-controls .filter-group {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .filter-btn {
+            padding: 6px 16px;
+            border: 2px solid #e2e8f0;
+            border-radius: 20px;
+            background: white;
+            cursor: pointer;
+            font-size: 0.9rem;
+            transition: all 0.2s;
+        }
+
+        .filter-btn:hover {
+            border-color: #2b6cb0;
+        }
+
+        .filter-btn.active {
+            background: #2b6cb0;
+            color: white;
+            border-color: #2b6cb0;
+        }
+
+        .stats {
+            font-size: 0.9rem;
+            color: #4a5568;
+            margin-left: auto;
+        }
+
+        /* ===== ТАБЛИЦА ===== */
+        .table-wrapper {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.95rem;
+        }
+
+        thead {
+            background: #edf2f7;
+        }
+
+        th {
+            padding: 12px 15px;
+            text-align: left;
+            font-weight: 600;
+            color: #2d3748;
+        }
+
+        td {
+            padding: 10px 15px;
+            border-bottom: 1px solid #e2e8f0;
+            vertical-align: middle;
+        }
+
+        tr:hover {
+            background: #f7fafc;
+        }
+
+        .part-badge {
+            display: inline-block;
+            padding: 3px 12px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            background: #e2e8f0;
+            color: #2d3748;
+        }
+
+        .part-badge.noun { background: #bee3f8; color: #2a69ac; }
+        .part-badge.verb { background: #f6e05e; color: #744210; }
+        .part-badge.adjective { background: #c6f6d5; color: #276749; }
+        .part-badge.adverb { background: #fbd38d; color: #7b4a00; }
+        .part-badge.pronoun { background: #fbb6ce; color: #9b2c2c; }
+        .part-badge.preposition { background: #d53f8c; color: #fff; }
+        .part-badge.conjunction { background: #805ad5; color: #fff; }
+        .part-badge.interjection { background: #d69e2e; color: #fff; }
+
+        .delete-btn {
+            background: none;
+            border: none;
+            color: #e53e3e;
+            cursor: pointer;
+            font-size: 1.1rem;
+            padding: 4px 8px;
+            border-radius: 6px;
+            transition: background 0.2s;
+        }
+
+        .delete-btn:hover {
+            background: #fed7d7;
+        }
+
+        .empty-msg {
+            text-align: center;
+            color: #a0aec0;
+            padding: 30px 0;
+            font-size: 1.1rem;
+        }
+
+        /* ===== УВЕДОМЛЕНИЯ ===== */
+        .toast {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            padding: 15px 25px;
+            border-radius: 12px;
+            color: white;
+            font-weight: 600;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.2);
+            transform: translateY(100px);
+            opacity: 0;
+            transition: all 0.4s ease;
+            z-index: 1000;
+            max-width: 400px;
+        }
+
+        .toast.show {
+            transform: translateY(0);
+            opacity: 1;
+        }
+
+        .toast.success { background: #38a169; }
+        .toast.error { background: #e53e3e; }
+        .toast.info { background: #2b6cb0; }
+
+        /* ===== АДАПТИВ ===== */
+        @media (max-width: 700px) {
+            .form-row {
+                flex-direction: column;
+                gap: 10px;
+            }
+            .form-group {
+                flex: 1 1 100%;
+                min-width: unset;
+            }
+            .search-row {
+                flex-direction: column;
+            }
+            .library-controls {
+                flex-direction: column;
+                align-items: stretch;
+            }
+            .stats {
+                margin-left: 0;
+                text-align: center;
+            }
+            h1 {
+                font-size: 1.8rem;
+            }
+        }
+
+        .fade-in {
+            animation: fadeIn 0.3s ease;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+
+    <h1>📚 Словарь языка <span class="highlight">Зурган</span></h1>
+    <p class="subtitle">Добавляй слова, ищи перевод на русском, просматривай библиотеку</p>
+
+    <!-- ===== КАРТОЧКА 1: ДОБАВЛЕНИЕ СЛОВА ===== -->
+    <div class="card">
+        <h2>➕ Добавить новое слово</h2>
+        <form id="addForm" class="form-row">
+            <div class="form-group">
+                <label for="wordInput">Слово на Зурган</label>
+                <input type="text" id="wordInput" placeholder="например: зурган" required>
+            </div>
+            <div class="form-group">
+                <label for="translationInput">Перевод на русский</label>
+                <input type="text" id="translationInput" placeholder="например: язык" required>
+            </div>
+            <div class="form-group">
+                <label for="partInput">Часть речи</label>
+                <select id="partInput">
+                    {% for part in parts_of_speech %}
+                        <option value="{{ part }}">{{ part }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <button type="submit" class="btn btn-success">➕ Добавить</button>
+        </form>
+        <div id="addMessage" style="margin-top: 10px; font-weight: 600;"></div>
+    </div>
+
+    <!-- ===== КАРТОЧКА 2: ПОИСК ПО РУССКОМУ ПЕРЕВОДУ ===== -->
+    <div class="card">
+        <h2>🔍 Поиск по русскому переводу</h2>
+        <div class="search-row">
+            <div class="form-group">
+                <label for="searchInput">Введите слово по-русски</label>
+                <input type="text" id="searchInput" placeholder="например: язык">
+            </div>
+            <button id="searchBtn" class="btn">🔍 Найти перевод на Зурган</button>
+            <button id="clearSearchBtn" class="btn btn-outline">Очистить</button>
+        </div>
+        <div id="searchResult" class="result-box">
+            <!-- Сюда будет выводиться результат поиска -->
+        </div>
+    </div>
+
+    <!-- ===== КАРТОЧКА 3: БИБЛИОТЕКА ===== -->
+    <div class="card">
+        <h2>📖 Библиотека слов языка Зурган</h2>
+        <div class="library-controls">
+            <div class="filter-group">
+                <button class="filter-btn active" data-filter="all">Все</button>
+                {% for part in parts_of_speech %}
+                    <button class="filter-btn" data-filter="{{ part }}">{{ part }}</button>
+                {% endfor %}
+            </div>
+            <span class="stats" id="stats">Всего: 0 слов</span>
+        </div>
+        <div class="table-wrapper">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Слово (Зурган)</th>
+                        <th>Перевод на русский</th>
+                        <th>Часть речи</th>
+                        <th style="width: 60px;">Действие</th>
+                    </tr>
+                </thead>
+                <tbody id="wordsTableBody">
+                    <tr>
+                        <td colspan="4" class="empty-msg">📭 Словарь пока пуст. Добавьте первое слово!</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+
+<!-- ===== TOAST-УВЕДОМЛЕНИЕ ===== -->
+<div id="toast" class="toast"></div>
+
+<!-- ===== СКРИПТ ===== -->
+<script>
+    // ===== ПЕРЕМЕННЫЕ =====
+    let currentFilter = 'all';
+    let allWords = [];
+
+    // ===== DOM-ЭЛЕМЕНТЫ =====
+    const addForm = document.getElementById('addForm');
+    const wordInput = document.getElementById('wordInput');
+    const translationInput = document.getElementById('translationInput');
+    const partInput = document.getElementById('partInput');
+    const addMessage = document.getElementById('addMessage');
+
+    const searchInput = document.getElementById('searchInput');
+    const searchBtn = document.getElementById('searchBtn');
+    const clearSearchBtn = document.getElementById('clearSearchBtn');
+    const searchResult = document.getElementById('searchResult');
+
+    const wordsTableBody = document.getElementById('wordsTableBody');
+    const stats = document.getElementById('stats');
+    const filterBtns = document.querySelectorAll('.filter-btn');
+
+    const toast = document.getElementById('toast');
+
+    // ===== ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ =====
+
+    function showToast(message, type = 'info') {
+        toast.textContent = message;
+        toast.className = `toast ${type}`;
+        setTimeout(() => toast.classList.add('show'), 10);
+        setTimeout(() => {
+            toast.classList.remove('show');
+        }, 3000);
+    }
+
+    function getPartBadgeClass(part) {
+        const map = {
+            'существительное': 'noun',
+            'глагол': 'verb',
+            'прилагательное': 'adjective',
+            'наречие': 'adverb',
+            'местоимение': 'pronoun',
+            'предлог': 'preposition',
+            'союз': 'conjunction',
+            'междометие': 'interjection'
+        };
+        return map[part] || '';
+    }
+
+    function escapeHtml(text) {
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+    }
+
+    // ===== ЗАГРУЗКА СЛОВ =====
+
+    async function loadWords() {
+        try {
+            const response = await fetch('/api/words');
+            allWords = await response.json();
+            renderTable(allWords);
+            updateStats(allWords.length);
+        } catch (error) {
+            console.error('Ошибка загрузки слов:', error);
+            showToast('Ошибка загрузки словаря', 'error');
+        }
+    }
+
+    // ===== ОТОБРАЖЕНИЕ ТАБЛИЦЫ =====
+
+    function renderTable(words) {
+        if (words.length === 0) {
+            wordsTableBody.innerHTML = `
+                <tr>
+                    <td colspan="4" class="empty-msg">📭 Словарь пока пуст. Добавьте первое слово!</td>
+                </tr>
+            `;
+            return;
+        }
+
+        wordsTableBody.innerHTML = words.map(item => `
+            <tr class="fade-in">
+                <td><strong>${escapeHtml(item.word)}</strong></td>
+                <td>${escapeHtml(item.translation)}</td>
+                <td><span class="part-badge ${getPartBadgeClass(item.part)}">${escapeHtml(item.part)}</span></td>
+                <td>
+                    <button class="delete-btn" onclick="deleteWord('${escapeHtml(item.word)}')" title="Удалить">🗑️</button>
+                </td>
+            </tr>
+        `).join('');
+    }
+
+    function updateStats(count) {
+        stats.textContent = `Всего: ${count} слов`;
+    }
+
+    // ===== ДОБАВЛЕНИЕ СЛОВА =====
+
+    addForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+
+        const word = wordInput.value.trim();
+        const translation = translationInput.value.trim();
+        const part = partInput.value;
+
+        if (!word || !translation) {
+            showToast('Заполните все поля!', 'error');
+            return;
+        }
+
+        try {
+            const response = await fetch('/api/add', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ word, translation, part })
+            });
+
+            const result = await response.json();
+
+            if (result.success) {
+                showToast(result.message, 'success');
+                wordInput.value = '';
+                translationInput.value = '';
+                addMessage.textContent = '';
+                loadWords();
+                searchResult.classList.remove('show');
+            } else {
+                showToast(result.error, 'error');
+            }
+        } catch (error) {
+            console.error('Ошибка:', error);
+            showToast('Ошибка при добавлении слова', 'error');
+        }
+    });
+
+    // ===== ПОИСК ПО РУССКОМУ ПЕРЕВОДУ =====
+
+    searchBtn.addEventListener('click', async () => {
+        const russianWord = searchInput.value.trim().toLowerCase();
+        if (!russianWord) {
+            showToast('Введите слово по-русски для поиска', 'error');
+            return;
+        }
+
+        try {
+            const response = await fetch('/api/search', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ word: russianWord })
+            });
+
+            const result = await response.json();
+
+            if (result.found) {
+                let resultsHtml = `<div class="word-found">✅ Найдено переводов для "${russianWord}": ${result.count}</div>`;
+                result.results.forEach(item => {
+                    resultsHtml += `
+                        <div class="result-item">
+                            <strong>${escapeHtml(item.zurgan)}</strong> — ${escapeHtml(item.translation)}
+                            <span class="part-badge ${getPartBadgeClass(item.part)}" style="margin-left: 8px;">${escapeHtml(item.part)}</span>
+                        </div>
+                    `;
+                });
+                searchResult.innerHTML = resultsHtml;
+                searchResult.className = 'result-box show';
+            } else {
+                searchResult.innerHTML = `
+                    <div class="suggestion">❌ ${result.message}</div>
+                    <div style="margin-top: 10px;">
+                        <button class="btn btn-success" onclick="prepareAdd('${escapeHtml(russianWord)}')">
+                            ✏️ Добавить перевод для "${escapeHtml(russianWord)}"
+                        </button>
+                    </div>
+                `;
+                searchResult.className = 'result-box show';
+            }
+        } catch (error) {
+            console.error('Ошибка:', error);
+            showToast('Ошибка при поиске', 'error');
+        }
+    });
+
+    // Поиск по Enter
+    searchInput.addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') {
+            searchBtn.click();
+        }
+    });
+
+    // Очистка поиска
+    clearSearchBtn.addEventListener('click', () => {
+        searchInput.value = '';
+        searchResult.classList.remove('show');
+    });
+
+    // ===== ПОДГОТОВКА К ДОБАВЛЕНИЮ =====
+
+    function prepareAdd(russianWord) {
+        // Заполняем поле перевода русским словом
+        translationInput.value = russianWord;
+        wordInput.focus();
+        searchResult.classList.remove('show');
+        searchInput.value = '';
+        showToast(`Введите слово на Зурган для перевода "${russianWord}"`, 'info');
+    }
+
+    // ===== УДАЛЕНИЕ СЛОВА =====
+
+    async function deleteWord(word) {
+        if (!confirm(`Удалить слово "${word}"?`)) return;
+
+        try {
+            const response = await fetch(`/api/delete/${encodeURIComponent(word)}`, {
+                method: 'DELETE'
+            });
+
+            const result = await response.json();
+
+            if (result.success) {
+                showToast(result.message, 'success');
+                loadWords();
+                searchResult.classList.remove('show');
+            } else {
+                showToast(result.error, 'error');
+            }
+        } catch (error) {
+            console.error('Ошибка:', error);
+            showToast('Ошибка при удалении', 'error');
+        }
+    }
+
+    // ===== ФИЛЬТРАЦИЯ =====
+
+    filterBtns.forEach(btn => {
+        btn.addEventListener('click', async () => {
+            filterBtns.forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+
+            currentFilter = btn.dataset.filter;
+
+            try {
+                const response = await fetch('/api/filter', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ part: currentFilter === 'all' ? '' : currentFilter })
+                });
+
+                const filteredWords = await response.json();
+                renderTable(filteredWords);
+                updateStats(filteredWords.length);
+            } catch (error) {
+                console.error('Ошибка фильтрации:', error);
+                showToast('Ошибка при фильтрации', 'error');
+            }
+        });
+    });
+
+    // ===== ЗАГРУЗКА =====
+
+    loadWords();
+</script>
+
+</body>
+</html>
