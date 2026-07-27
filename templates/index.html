@@ -600,7 +600,7 @@
                 <td><strong>${escapeHtml(item.word)}</strong></td>
                 <td>${escapeHtml(item.translation)}</td>
                 <td><span class="part-badge ${getPartBadgeClass(item.part)}">${escapeHtml(item.part)}</span></td>
-                <td><button class="delete-btn" onclick="deleteWord('${escapeHtml(item.word)}')">✕</button></td>
+                <td><button class="delete-btn" onclick="deleteWord('${escapeHtml(item.id)}', '${escapeHtml(item.word)}')">✕</button></td>
             </tr>
         `).join('');
     }
@@ -667,14 +667,17 @@
         showToast(`введите слово на зурган`, 'info');
     }
 
-    // ===== УДАЛЕНИЕ =====
-    async function deleteWord(word) {
-        if (!confirm(`удалить "${word}"?`)) return;
+    // ===== УДАЛЕНИЕ ПО ID =====
+    async function deleteWord(id, word) {
+        if (!confirm(`Удалить перевод "${word}"?`)) return;
         try {
-            const r = await fetch(`/api/delete/${encodeURIComponent(word)}`, { method: 'DELETE' });
+            const r = await fetch(`/api/delete/${id}`, { method: 'DELETE' });
             const res = await r.json();
-            if (res.success) { showToast(res.message, 'success'); loadWords(); searchResult.classList.remove('show'); }
-            else showToast(res.error, 'error');
+            if (res.success) {
+                showToast(res.message, 'success');
+                loadWords();
+                searchResult.classList.remove('show');
+            } else showToast(res.error, 'error');
         } catch(e) { showToast('ошибка', 'error'); }
     }
 
