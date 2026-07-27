@@ -38,7 +38,7 @@ def add_word_to_db(word, translation, part):
         "word": word,
         "translation": translation,
         "part": part,
-        "added_at": datetime.now().isoformat()
+        "created_at": datetime.now().isoformat()
     }
     response = requests.post(url, json=data, headers=HEADERS)
     print(f"add_word response: {response.status_code} - {response.text}")
