@@ -2,6 +2,7 @@ from flask import Flask, render_template, request, jsonify
 from datetime import datetime
 import requests
 import json
+import pymorphy3
 
 app = Flask(__name__)
 
@@ -15,23 +16,13 @@ HEADERS = {
     "Content-Type": "application/json"
 }
 
+# ===== ИНИЦИАЛИЗАЦИЯ МОРФОЛОГИЧЕСКОГО АНАЛИЗАТОРА =====
+morph = pymorphy3.MorphAnalyzer()
+
 PARTS_OF_SPEECH = [
-    # Самстоятельные части речи
-    'существительное',
-    'прилагательное',
-    'числительное',
-    'местоимение',
-    'глагол',
-    'причастие',
-    'деепричастие',
-    'наречие',
-    'категория состояния',
-    # Служебные части речи
-    'предлог',
-    'союз',
-    'частица',
-    # Междометие
-    'междометие'
+    'существительное', 'прилагательное', 'числительное', 'местоимение',
+    'глагол', 'причастие', 'деепричастие', 'наречие', 'категория состояния',
+    'предлог', 'союз', 'частица', 'междометие'
 ]
 
 
@@ -79,6 +70,23 @@ def filter_words_by_part(part):
     return response.json()
 
 
+# ===== НОВАЯ ФУНКЦИЯ: ЛЕММАТИЗАЦИЯ =====
+
+def get_lemma(word):
+    """Возвращает нормальную форму слова (лемму)"""
+    parsed = morph.parse(word)[0]
+    return parsed.normal_form
+
+
+def is_russian_word(word):
+    """Проверяет, является ли слово русским"""
+    # Простая проверка: есть ли хотя бы одна русская буква
+    for char in word:
+        if 'а' <= char.lower() <= 'я' or char == 'ё':
+            return True
+    return False
+
+
 # ===== МАРШРУТЫ =====
 
 @app.route('/')
@@ -95,7 +103,20 @@ def get_words():
 def search_word():
     data = request.json
     russian_word = data.get('word', '').strip().lower()
+
+    # Ищем точное совпадение в базе
     results = search_word_in_db(russian_word)
+
+    # Если не найдено — пробуем лемматизацию
+    if not results:
+        lemma = get_lemma(russian_word)
+        if lemma != russian_word:
+            results = search_word_in_db(lemma)
+            # Если нашли по лемме — добавляем пометку
+            if results:
+                for item in results:
+                    item['note'] = f'найдено по лемме "{lemma}"'
+
     if results:
         return jsonify({
             'found': True,
@@ -121,7 +142,6 @@ def add_word():
         if not word or not translation or not part:
             return jsonify({'success': False, 'error': 'Все поля обязательны'})
 
-        # Проверяем, есть ли уже такое слово
         existing = get_all_words()
         for item in existing:
             if item.get('word') == word:
@@ -158,9 +178,11 @@ def filter_words():
     return jsonify(results)
 
 
+# ===== ПЕРЕВОДЧИК ПРЕДЛОЖЕНИЙ С ЛЕММАТИЗАЦИЕЙ =====
+
 @app.route('/api/translate', methods=['POST'])
 def translate_sentence():
-    """Переводит предложение с русского на Зурган"""
+    """Переводит предложение с русского на Зурган с учётом словоформ"""
     try:
         data = request.json
         russian_text = data.get('text', '').strip()
@@ -174,29 +196,54 @@ def translate_sentence():
         # Получаем все слова из базы
         all_words = get_all_words()
 
-        # Создаём словарь переводов
+        # Создаём словарь переводов (оригинальное слово → перевод)
         translations = {}
+        # Словарь для хранения исходного слова и его леммы
+        word_lemma_map = {}
         missing_words = []
 
         for word in words:
             word_lower = word.lower()
+            # Проверяем, русское ли слово
+            if not is_russian_word(word_lower):
+                # Если не русское — пропускаем (это может быть слово на Зурган)
+                translations[word] = word
+                continue
+
+            # Проверяем точное совпадение
             found = False
             for item in all_words:
                 if item.get('translation', '').lower() == word_lower:
                     translations[word] = item.get('word')
+                    word_lemma_map[word] = word_lower
                     found = True
                     break
+
+            # Если не найдено — пробуем лемматизацию
+            if not found:
+                lemma = get_lemma(word_lower)
+                if lemma != word_lower:
+                    for item in all_words:
+                        if item.get('translation', '').lower() == lemma:
+                            translations[word] = item.get('word')
+                            word_lemma_map[word] = lemma
+                            found = True
+                            break
+
+            # Если всё ещё не найдено — добавляем в список отсутствующих
             if not found:
                 missing_words.append(word)
 
         # Формируем результат
         if missing_words:
+            # Возвращаем список отсутствующих слов
             return jsonify({
                 'success': False,
                 'message': 'Некоторые слова не найдены в словаре',
                 'missing_words': missing_words,
                 'translated_sentence': None,
-                'translations': translations
+                'translations': translations,
+                'lemma_map': word_lemma_map
             })
         else:
             # Строим предложение на Зурган
@@ -206,12 +253,14 @@ def translate_sentence():
                 'message': 'Перевод готов!',
                 'translated_sentence': translated_sentence,
                 'translations': translations,
+                'lemma_map': word_lemma_map,
                 'missing_words': []
             })
 
     except Exception as e:
         print(f"Ошибка в /api/translate: {str(e)}")
         return jsonify({'success': False, 'error': f'Ошибка сервера: {str(e)}'})
+
 
 if __name__ == '__main__':
     app.run(debug=True, host='0.0.0.0', port=10000)
