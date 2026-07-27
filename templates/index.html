@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>📡 ЗУРГАН · ИНОПЛАНЕТНЫЙ СЛОВАРЬ</title>
 
-    <!-- Шрифды -->
+    <!-- Шрифты -->
     <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;400;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 
     <style>
@@ -76,7 +76,6 @@
             padding: 6px 20px;
         }
 
-        /* Пульсирующее свечение */
         @keyframes pulseGlow {
             0%, 100% { opacity: 1; text-shadow: 0 0 10px rgba(0,255,255,0.3); }
             50% { opacity: 0.9; text-shadow: 0 0 25px rgba(0,255,255,0.7), 0 0 60px rgba(0,180,255,0.2); }
@@ -101,7 +100,6 @@
             overflow: hidden;
         }
 
-        /* Декоративная линия сверху */
         .card::before {
             content: '';
             position: absolute;
@@ -210,7 +208,6 @@
             text-shadow: 0 0 10px rgba(0, 255, 255, 0.4);
         }
 
-        /* Глитч-эффект при наведении */
         .btn:hover::before {
             content: '';
             position: absolute;
@@ -419,7 +416,6 @@
             }
         }
 
-        /* Анимация появления */
         @keyframes fadeIn {
             from { opacity: 0; transform: translateY(-6px); }
             to { opacity: 1; transform: translateY(0); }
@@ -488,16 +484,21 @@
             <button id="translateBtn" class="btn">⟡ перевести</button>
             <button id="clearSentenceBtn" class="btn btn-outline">✕ очистить</button>
         </div>
-
-        <!-- Результат перевода -->
-        <div id="translationResult" class="result-box">
-            <!-- Сюда будет выводиться результат -->
-        </div>
+        <div id="translationResult" class="result-box"></div>
     </div>
 
     <!-- ===== КАРТОЧКА 4: БИБЛИОТЕКА ===== -->
     <div class="card">
         <h2>▣ библиотека</h2>
+
+        <!-- ПОИСК В БИБЛИОТЕКЕ -->
+        <div style="display: flex; gap: 10px; margin-bottom: 15px; flex-wrap: wrap;">
+            <div style="flex: 2 1 250px;">
+                <input type="text" id="librarySearchInput" placeholder="🔍 искать по русскому или зурганскому..."
+                       style="width: 100%; padding: 10px 14px; background: rgba(0,0,0,0.5); border: 1px solid rgba(0,255,255,0.12); border-radius: 12px; color: #d0e6ea; font-family: 'Rajdhani', sans-serif; font-size: 1rem; outline: none;">
+            </div>
+            <button id="clearLibrarySearchBtn" class="btn btn-outline" style="font-size: 0.65rem; padding: 6px 14px;">✕ очистить</button>
+        </div>
 
         <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; align-items: center;">
             <div style="display: flex; gap: 6px; flex-wrap: wrap;">
@@ -546,6 +547,11 @@
     const stats = document.getElementById('stats');
     const filterBtns = document.querySelectorAll('.filter-btn');
     const toast = document.getElementById('toast');
+
+    // Элементы поиска в библиотеке
+    const librarySearchInput = document.getElementById('librarySearchInput');
+    const clearLibrarySearchBtn = document.getElementById('clearLibrarySearchBtn');
+    let searchTimeout = null;
 
     function showToast(msg, type='info') {
         toast.textContent = msg;
@@ -599,6 +605,7 @@
         `).join('');
     }
 
+    // ===== ДОБАВЛЕНИЕ =====
     addForm.addEventListener('submit', async (e) => {
         e.preventDefault();
         const word = wordInput.value.trim();
@@ -621,6 +628,7 @@
         } catch(e) { showToast('ошибка', 'error'); }
     });
 
+    // ===== ПОИСК СЛОВА =====
     searchBtn.addEventListener('click', async () => {
         const w = searchInput.value.trim().toLowerCase();
         if (!w) { showToast('введите слово', 'error'); return; }
@@ -659,6 +667,7 @@
         showToast(`введите слово на зурган`, 'info');
     }
 
+    // ===== УДАЛЕНИЕ =====
     async function deleteWord(word) {
         if (!confirm(`удалить "${word}"?`)) return;
         try {
@@ -669,6 +678,7 @@
         } catch(e) { showToast('ошибка', 'error'); }
     }
 
+    // ===== ФИЛЬТРАЦИЯ =====
     filterBtns.forEach(btn => {
         btn.addEventListener('click', async () => {
             filterBtns.forEach(b => b.style.background = 'transparent');
@@ -685,6 +695,46 @@
                 stats.textContent = `всего: ${words.length}`;
             } catch(e) { showToast('ошибка', 'error'); }
         });
+    });
+
+    // ===== ПОИСК В БИБЛИОТЕКЕ =====
+    librarySearchInput.addEventListener('input', function() {
+        clearTimeout(searchTimeout);
+        const query = this.value.trim();
+
+        if (!query) {
+            loadWords();
+            return;
+        }
+
+        searchTimeout = setTimeout(async () => {
+            try {
+                const response = await fetch('/api/search_library', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ query: query.toLowerCase() })
+                });
+
+                const results = await response.json();
+                renderTable(results);
+                stats.textContent = `найдено: ${results.length}`;
+            } catch (error) {
+                console.error('Ошибка поиска:', error);
+                showToast('ошибка поиска', 'error');
+            }
+        }, 300);
+    });
+
+    clearLibrarySearchBtn.addEventListener('click', () => {
+        librarySearchInput.value = '';
+        loadWords();
+    });
+
+    librarySearchInput.addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') {
+            clearTimeout(searchTimeout);
+            librarySearchInput.dispatchEvent(new Event('input'));
+        }
     });
 
     // ===== ПЕРЕВОДЧИК ПРЕДЛОЖЕНИЙ =====
@@ -710,7 +760,6 @@
             const result = await response.json();
 
             if (result.success) {
-                // Все слова найдены
                 translationResult.innerHTML = `
                     <div style="color: #8dd4b0; font-weight: 600; margin-bottom: 8px;">✅ ${result.message}</div>
                     <div style="font-family: 'Orbitron', monospace; font-size: 1.3rem; color: #b7e4fa; padding: 10px 0; border-top: 1px solid rgba(0,255,255,0.05); border-bottom: 1px solid rgba(0,255,255,0.05);">
@@ -726,7 +775,6 @@
                 `;
                 translationResult.classList.add('show');
             } else {
-                // Есть отсутствующие слова
                 let missingHtml = result.missing_words.map(word =>
                     `<span style="display: inline-block; margin: 2px 4px; padding: 2px 12px; background: rgba(255,100,80,0.08); border-radius: 12px; border: 1px solid rgba(255,100,80,0.15); color: #ff8a8a;">
                         "${escapeHtml(word)}"
@@ -770,20 +818,17 @@
         }
     });
 
-    // Перевод по Enter
     sentenceInput.addEventListener('keypress', (e) => {
         if (e.key === 'Enter') {
             translateBtn.click();
         }
     });
 
-    // Очистка
     clearSentenceBtn.addEventListener('click', () => {
         sentenceInput.value = '';
         translationResult.classList.remove('show');
     });
 
-    // Функция для добавления из переводчика
     function prepareAddFromTranslate(word) {
         translationInput.value = word;
         wordInput.focus();

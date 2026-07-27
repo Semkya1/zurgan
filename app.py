@@ -392,5 +392,33 @@ def translate_sentence():
         return jsonify({'success': False, 'error': f'Ошибка сервера: {str(e)}'})
 
 
+# ===== НОВЫЙ МАРШРУТ ДЛЯ ПОИСКА В БИБЛИОТЕКЕ =====
+
+@app.route('/api/search_library', methods=['POST'])
+def search_library():
+    """Поиск в библиотеке по русскому или зурганскому слову"""
+    try:
+        data = request.json
+        query = data.get('query', '').strip().lower()
+
+        if not query:
+            return jsonify([])
+
+        all_words = get_all_words()
+
+        results = []
+        for item in all_words:
+            word = item.get('word', '').lower()
+            translation = item.get('translation', '').lower()
+
+            if query in word or query in translation:
+                results.append(item)
+
+        return jsonify(results)
+
+    except Exception as e:
+        print(f"Ошибка в /api/search_library: {str(e)}")
+        return jsonify([])
+
 if __name__ == '__main__':
     app.run(debug=True, host='0.0.0.0', port=10000)
