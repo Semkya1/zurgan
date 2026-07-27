@@ -88,6 +88,97 @@ def filter_words_by_part(part):
     return response.json()
 
 
+# ===== ГЕНЕРАЦИЯ ФОРМ РУССКИХ СЛОВ =====
+
+def generate_russian_forms(russian_word, part_of_speech):
+    """Генерирует все возможные формы РУССКОГО слова"""
+    word_lower = russian_word.lower()
+    forms = []
+
+    if part_of_speech == 'существительное':
+        # Простые правила для существительных
+        if word_lower.endswith('а'):
+            stem = word_lower[:-1]
+            forms = [
+                word_lower,  # именительный: машина
+                stem + 'ы',  # родительный: машины
+                stem + 'е',  # дательный: машине
+                stem + 'у',  # винительный: машину
+                stem + 'ой',  # творительный: машиной
+                stem + 'е',  # предложный: машине
+                stem + 'ы',  # множественное: машины
+                stem + 'ам',  # мн.ч. дательный
+                stem + 'ами',  # мн.ч. творительный
+                stem + 'ах',  # мн.ч. предложный
+            ]
+        else:
+            forms = [word_lower]
+
+    elif part_of_speech == 'глагол':
+        if word_lower.endswith('ть'):
+            stem = word_lower[:-3]
+            forms = [
+                word_lower,  # инфинитив: любить
+                stem + 'ю',  # 1 лицо: люблю
+                stem + 'ешь',  # 2 лицо: любишь
+                stem + 'ет',  # 3 лицо: любит
+                stem + 'ем',  # 1 лицо мн.ч: любим
+                stem + 'ете',  # 2 лицо мн.ч: любите
+                stem + 'ут',  # 3 лицо мн.ч: любят
+                stem + 'л',  # прош.вр. муж.р: любил
+                stem + 'ла',  # прош.вр. жен.р: любила
+                stem + 'ло',  # прош.вр. ср.р: любило
+                stem + 'ли',  # прош.вр. мн.ч: любили
+            ]
+        else:
+            forms = [word_lower]
+
+    elif part_of_speech == 'прилагательное':
+        if word_lower.endswith('ый') or word_lower.endswith('ий') or word_lower.endswith('ой'):
+            stem = word_lower[:-2]
+            forms = [
+                word_lower,  # муж.р: красивый
+                stem + 'ая',  # жен.р: красивая
+                stem + 'ое',  # ср.р: красивое
+                stem + 'ые',  # мн.ч: красивые
+                stem + 'ого',  # род.п
+                stem + 'ому',  # дат.п
+                stem + 'ым',  # твор.п
+                stem + 'ом',  # предл.п
+            ]
+        else:
+            forms = [word_lower]
+
+    else:
+        forms = [word_lower]
+
+    # Убираем дубликаты
+    forms = list(set(forms))
+    # Фильтруем пустые
+    forms = [f for f in forms if f and len(f) > 1]
+    return forms
+
+
+def add_word_with_forms(zurgan_word, russian_word, part):
+    """Добавляет слово на Зурган и все формы русского слова в базу"""
+    russian_forms = generate_russian_forms(russian_word, part)
+
+    success = True
+    for form in russian_forms:
+        if form and len(form) > 1:
+            # Проверяем, есть ли уже такая пара
+            existing = get_all_words()
+            exists = False
+            for item in existing:
+                if item.get('word') == zurgan_word and item.get('translation') == form:
+                    exists = True
+                    break
+            if not exists:
+                if not add_word_to_db(zurgan_word, form, part):
+                    success = False
+    return success
+
+
 # ===== МАРШРУТЫ =====
 
 @app.route('/')
@@ -131,17 +222,20 @@ def add_word():
         if not word or not translation or not part:
             return jsonify({'success': False, 'error': 'Все поля обязательны'})
 
-        # Проверяем, есть ли уже такая пара (слово + перевод)
+        # Проверка: Слово уже существует
         existing = get_all_words()
         for item in existing:
-            if item.get('word') == word and item.get('translation') == translation:
-                return jsonify(
-                    {'success': False, 'error': f'Перевод "{translation}" для слова "{word}" уже существует'})
+            if item.get('word') == word:
+                return jsonify({
+                    'success': False,
+                    'error': f'Слово "{word}" уже существует с переводом "{item.get("translation")}"'
+                })
 
-        if add_word_to_db(word, translation, part):
+        # Добавляем слово и все формы
+        if add_word_with_forms(word, translation, part):
             return jsonify({
                 'success': True,
-                'message': f'Слово "{word}" → "{translation}" добавлено!',
+                'message': f'Слово "{word}" → "{translation}" и его формы добавлены!',
                 'word': word,
                 'translation': translation,
                 'part': part
