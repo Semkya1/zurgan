@@ -2,7 +2,7 @@ from flask import Flask, render_template, request, jsonify
 from datetime import datetime
 import requests
 import json
-import pymorphy3
+import pymorphy2
 
 app = Flask(__name__)
 
@@ -17,7 +17,7 @@ HEADERS = {
 }
 
 # ===== ИНИЦИАЛИЗАЦИЯ МОРФОЛОГИЧЕСКОГО АНАЛИЗАТОРА =====
-morph = pymorphy3.MorphAnalyzer()
+morph = pymorphy2.MorphAnalyzer()
 
 PARTS_OF_SPEECH = [
     'существительное', 'прилагательное', 'числительное', 'местоимение',
@@ -70,17 +70,19 @@ def filter_words_by_part(part):
     return response.json()
 
 
-# ===== НОВАЯ ФУНКЦИЯ: ЛЕММАТИЗАЦИЯ =====
+# ===== ЛЕММАТИЗАЦИЯ =====
 
 def get_lemma(word):
     """Возвращает нормальную форму слова (лемму)"""
-    parsed = morph.parse(word)[0]
-    return parsed.normal_form
+    try:
+        parsed = morph.parse(word)[0]
+        return parsed.normal_form
+    except:
+        return word
 
 
 def is_russian_word(word):
     """Проверяет, является ли слово русским"""
-    # Простая проверка: есть ли хотя бы одна русская буква
     for char in word:
         if 'а' <= char.lower() <= 'я' or char == 'ё':
             return True
@@ -104,15 +106,12 @@ def search_word():
     data = request.json
     russian_word = data.get('word', '').strip().lower()
 
-    # Ищем точное совпадение в базе
     results = search_word_in_db(russian_word)
 
-    # Если не найдено — пробуем лемматизацию
     if not results:
         lemma = get_lemma(russian_word)
         if lemma != russian_word:
             results = search_word_in_db(lemma)
-            # Если нашли по лемме — добавляем пометку
             if results:
                 for item in results:
                     item['note'] = f'найдено по лемме "{lemma}"'
@@ -182,7 +181,6 @@ def filter_words():
 
 @app.route('/api/translate', methods=['POST'])
 def translate_sentence():
-    """Переводит предложение с русского на Зурган с учётом словоформ"""
     try:
         data = request.json
         russian_text = data.get('text', '').strip()
@@ -190,27 +188,19 @@ def translate_sentence():
         if not russian_text:
             return jsonify({'success': False, 'error': 'Введите предложение'})
 
-        # Разбиваем на слова (убираем знаки препинания)
         words = russian_text.replace('?', '').replace('!', '').replace('.', '').replace(',', '').split()
-
-        # Получаем все слова из базы
         all_words = get_all_words()
 
-        # Создаём словарь переводов (оригинальное слово → перевод)
         translations = {}
-        # Словарь для хранения исходного слова и его леммы
         word_lemma_map = {}
         missing_words = []
 
         for word in words:
             word_lower = word.lower()
-            # Проверяем, русское ли слово
             if not is_russian_word(word_lower):
-                # Если не русское — пропускаем (это может быть слово на Зурган)
                 translations[word] = word
                 continue
 
-            # Проверяем точное совпадение
             found = False
             for item in all_words:
                 if item.get('translation', '').lower() == word_lower:
@@ -219,7 +209,6 @@ def translate_sentence():
                     found = True
                     break
 
-            # Если не найдено — пробуем лемматизацию
             if not found:
                 lemma = get_lemma(word_lower)
                 if lemma != word_lower:
@@ -230,13 +219,10 @@ def translate_sentence():
                             found = True
                             break
 
-            # Если всё ещё не найдено — добавляем в список отсутствующих
             if not found:
                 missing_words.append(word)
 
-        # Формируем результат
         if missing_words:
-            # Возвращаем список отсутствующих слов
             return jsonify({
                 'success': False,
                 'message': 'Некоторые слова не найдены в словаре',
@@ -246,7 +232,6 @@ def translate_sentence():
                 'lemma_map': word_lemma_map
             })
         else:
-            # Строим предложение на Зурган
             translated_sentence = ' '.join([translations.get(word, word) for word in words])
             return jsonify({
                 'success': True,
