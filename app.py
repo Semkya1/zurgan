@@ -16,8 +16,22 @@ HEADERS = {
 }
 
 PARTS_OF_SPEECH = [
-    'существительное', 'глагол', 'прилагательное',
-    'наречие', 'местоимение', 'предлог', 'союз', 'междометие'
+    # Самостоятельные части речи
+    'существительное',
+    'прилагательное',
+    'числительное',
+    'местоимение',
+    'глагол',
+    'причастие',
+    'деепричастие',
+    'наречие',
+    'категория состояния',
+    # Служебные части речи
+    'предлог',
+    'союз',
+    'частица',
+    # Междометие
+    'междометие'
 ]
 
 
@@ -143,6 +157,61 @@ def filter_words():
     results = filter_words_by_part(part)
     return jsonify(results)
 
+
+@app.route('/api/translate', methods=['POST'])
+def translate_sentence():
+    """Переводит предложение с русского на Зурган"""
+    try:
+        data = request.json
+        russian_text = data.get('text', '').strip()
+
+        if not russian_text:
+            return jsonify({'success': False, 'error': 'Введите предложение'})
+
+        # Разбиваем на слова (убираем знаки препинания)
+        words = russian_text.replace('?', '').replace('!', '').replace('.', '').replace(',', '').split()
+
+        # Получаем все слова из базы
+        all_words = get_all_words()
+
+        # Создаём словарь переводов
+        translations = {}
+        missing_words = []
+
+        for word in words:
+            word_lower = word.lower()
+            found = False
+            for item in all_words:
+                if item.get('translation', '').lower() == word_lower:
+                    translations[word] = item.get('word')
+                    found = True
+                    break
+            if not found:
+                missing_words.append(word)
+
+        # Формируем результат
+        if missing_words:
+            return jsonify({
+                'success': False,
+                'message': 'Некоторые слова не найдены в словаре',
+                'missing_words': missing_words,
+                'translated_sentence': None,
+                'translations': translations
+            })
+        else:
+            # Строим предложение на Зурган
+            translated_sentence = ' '.join([translations.get(word, word) for word in words])
+            return jsonify({
+                'success': True,
+                'message': 'Перевод готов!',
+                'translated_sentence': translated_sentence,
+                'translations': translations,
+                'missing_words': []
+            })
+
+    except Exception as e:
+        print(f"Ошибка в /api/translate: {str(e)}")
+        return jsonify({'success': False, 'error': f'Ошибка сервера: {str(e)}'})
 
 if __name__ == '__main__':
     app.run(debug=True, host='0.0.0.0', port=10000)
