@@ -176,12 +176,33 @@ def is_russian_word(word):
 # ===== ФУНКЦИИ РАБОТЫ С БАЗОЙ =====
 
 def get_all_words():
-    url = f"{SUPABASE_URL}/rest/v1/words?select=*"
-    response = requests.get(url, headers=HEADERS)
-    if response.status_code != 200:
-        print(f"Ошибка get_all_words: {response.status_code} - {response.text}")
-        return []
-    return response.json()
+    """Получить все слова из Supabase (с пагинацией)"""
+    all_results = []
+    page = 0
+    limit = 1000
+
+    while True:
+        offset = page * limit
+        url = f"{SUPABASE_URL}/rest/v1/words?select=*&limit={limit}&offset={offset}"
+        response = requests.get(url, headers=HEADERS)
+
+        if response.status_code != 200:
+            print(f"Ошибка: {response.status_code} - {response.text}")
+            break
+
+        data = response.json()
+        if not data:
+            break
+
+        all_results.extend(data)
+        page += 1
+
+        # Если записей меньше чем лимит — выходим
+        if len(data) < limit:
+            break
+
+    print(f"📊 Загружено записей: {len(all_results)}")
+    return all_results
 
 
 def add_word_to_db(word, translation, part):
