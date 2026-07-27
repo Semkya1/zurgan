@@ -2,6 +2,7 @@ from flask import Flask, render_template, request, jsonify
 from datetime import datetime
 import requests
 import json
+import re
 
 app = Flask(__name__)
 
@@ -21,10 +22,10 @@ PARTS_OF_SPEECH = [
     'предлог', 'союз', 'частица', 'междометие'
 ]
 
-# ===== ВСТРОЕННЫЙ СЛОВАРЬ СЛОВОФОРМ =====
-# Здесь можно добавить все возможные формы слов
-WORD_FORMS = {
-    # Местоимения
+# ===== АВТОМАТИЧЕСКАЯ ЛЕММАТИЗАЦИЯ =====
+
+# Исключения (слова, которые не подчиняются правилам)
+EXCEPTIONS = {
     'я': 'я', 'меня': 'я', 'мне': 'я', 'мной': 'я', 'мною': 'я',
     'ты': 'ты', 'тебя': 'ты', 'тебе': 'ты', 'тобой': 'ты', 'тобою': 'ты',
     'он': 'он', 'его': 'он', 'нему': 'он', 'ним': 'он',
@@ -33,56 +34,134 @@ WORD_FORMS = {
     'мы': 'мы', 'нас': 'мы', 'нам': 'мы', 'нами': 'мы',
     'вы': 'вы', 'вас': 'вы', 'вам': 'вы', 'вами': 'вы',
     'они': 'они', 'их': 'они', 'ним': 'они', 'ними': 'они',
-
-    # Глаголы (базовые формы)
     'быть': 'быть', 'есть': 'быть', 'был': 'быть', 'была': 'быть', 'было': 'быть', 'были': 'быть',
-    'идти': 'идти', 'шёл': 'идти', 'шла': 'идти', 'шло': 'идти', 'шли': 'идти', 'иду': 'идти', 'идёт': 'идти',
-    'идём': 'идти', 'идёте': 'идти', 'идут': 'идти',
-    'делать': 'делать', 'делаю': 'делать', 'делаешь': 'делать', 'делает': 'делать', 'делаем': 'делать',
-    'делаете': 'делать', 'делают': 'делать', 'делал': 'делать', 'делала': 'делать', 'делало': 'делать',
-    'делали': 'делать',
-    'сказать': 'сказать', 'скажу': 'сказать', 'скажешь': 'сказать', 'скажет': 'сказать', 'скажем': 'сказать',
-    'скажете': 'сказать', 'скажут': 'сказать', 'сказал': 'сказать', 'сказала': 'сказать', 'сказало': 'сказать',
-    'сказали': 'сказать',
-    'знать': 'знать', 'знаю': 'знать', 'знаешь': 'знать', 'знает': 'знать', 'знаем': 'знать', 'знаете': 'знать',
-    'знают': 'знать', 'знал': 'знать', 'знала': 'знать', 'знало': 'знать', 'знали': 'знать',
-    'хотеть': 'хотеть', 'хочу': 'хотеть', 'хочешь': 'хотеть', 'хочет': 'хотеть', 'хотим': 'хотеть', 'хотите': 'хотеть',
-    'хотят': 'хотеть', 'хотел': 'хотеть', 'хотела': 'хотеть', 'хотели': 'хотеть',
-    'мочь': 'мочь', 'могу': 'мочь', 'можешь': 'мочь', 'может': 'мочь', 'можем': 'мочь', 'можете': 'мочь',
-    'могут': 'мочь', 'мог': 'мочь', 'могла': 'мочь', 'могло': 'мочь', 'могли': 'мочь',
-    'иметь': 'иметь', 'имею': 'иметь', 'имеешь': 'иметь', 'имеет': 'иметь', 'имеем': 'иметь', 'имеете': 'иметь',
-    'имеют': 'иметь', 'имел': 'иметь', 'имела': 'иметь', 'имели': 'иметь',
-
-    # Существительные (падежи)
-    'дело': 'дело', 'дела': 'дело', 'делу': 'дело', 'делом': 'дело', 'дел': 'дело', 'делах': 'дело',
-    'слово': 'слово', 'слова': 'слово', 'слову': 'слово', 'словом': 'слово', 'слов': 'слово', 'словах': 'слово',
-    'дом': 'дом', 'дома': 'дом', 'дому': 'дом', 'домом': 'дом', 'доме': 'дом', 'домов': 'дом', 'домами': 'дом',
-    'домах': 'дом',
-    'человек': 'человек', 'человека': 'человек', 'человеку': 'человек', 'человеком': 'человек', 'человеке': 'человек',
-    'люди': 'человек', 'людей': 'человек', 'людям': 'человек', 'людьми': 'человек', 'людях': 'человек',
-    'друг': 'друг', 'друга': 'друг', 'другу': 'друг', 'другом': 'друг', 'друге': 'друг', 'друзья': 'друг',
-    'друзей': 'друг', 'друзьям': 'друг', 'друзьями': 'друг', 'друзьях': 'друг',
-    'время': 'время', 'времени': 'время', 'временем': 'время', 'времена': 'время', 'времён': 'время',
-    'временам': 'время', 'временами': 'время', 'временах': 'время',
-
-    # Прилагательные
-    'красивый': 'красивый', 'красивого': 'красивый', 'красивому': 'красивый', 'красивым': 'красивый',
-    'красивом': 'красивый',
-    'красивая': 'красивый', 'красивую': 'красивый', 'красивой': 'красивый',
-    'красивое': 'красивый',
-    'красивые': 'красивый', 'красивых': 'красивый', 'красивым': 'красивый', 'красивыми': 'красивый',
-    'красив': 'красивый', 'красива': 'красивый', 'красиво': 'красивый', 'красивы': 'красивый',
 }
 
 
 def get_lemma(word):
-    """Возвращает нормальную форму слова (лемму)"""
+    """Возвращает нормальную форму слова (лемму) на основе окончаний"""
     word_lower = word.lower()
-    # Проверяем в словаре словоформ
-    if word_lower in WORD_FORMS:
-        return WORD_FORMS[word_lower]
 
-    # Если слово в словаре не найдено — возвращаем как есть
+    # Проверяем исключения
+    if word_lower in EXCEPTIONS:
+        return EXCEPTIONS[word_lower]
+
+    # Определяем, похоже ли слово на глагол
+    if word_lower.endswith('ть') or word_lower.endswith('ти'):
+        return word_lower  # инфинитив
+
+    # Обработка существительных и прилагательных
+    # Удаляем окончания падежей
+
+    # Родительный падеж: -а, -я
+    if word_lower.endswith('а') and len(word_lower) > 3:
+        # проверяем, не окончание ли это -ия
+        if word_lower.endswith('ия'):
+            return word_lower[:-2] + 'ия'
+        return word_lower[:-1]
+
+    if word_lower.endswith('я') and len(word_lower) > 3:
+        if word_lower.endswith('ия'):
+            return word_lower[:-2] + 'ия'
+        return word_lower[:-1]
+
+    # Дательный падеж: -у, -ю
+    if word_lower.endswith('у') and len(word_lower) > 3:
+        if word_lower.endswith('ию'):
+            return word_lower[:-2] + 'ий'
+        return word_lower[:-1]
+
+    if word_lower.endswith('ю') and len(word_lower) > 3:
+        if word_lower.endswith('ию'):
+            return word_lower[:-2] + 'ий'
+        return word_lower[:-1]
+
+    # Творительный падеж: -ом, -ем, -ой, -ей
+    if word_lower.endswith('ом') and len(word_lower) > 4:
+        return word_lower[:-2]
+    if word_lower.endswith('ем') and len(word_lower) > 4:
+        return word_lower[:-2]
+    if word_lower.endswith('ой') and len(word_lower) > 4:
+        return word_lower[:-2]
+    if word_lower.endswith('ей') and len(word_lower) > 4:
+        return word_lower[:-2]
+
+    # Предложный падеж: -е
+    if word_lower.endswith('е') and len(word_lower) > 3:
+        if word_lower.endswith('ие'):
+            return word_lower[:-2] + 'ие'
+        return word_lower[:-1]
+
+    # Множественное число: -ы, -и, -а, -я
+    if word_lower.endswith('ы') and len(word_lower) > 3:
+        return word_lower[:-1]
+    if word_lower.endswith('и') and len(word_lower) > 3:
+        if word_lower.endswith('ии'):
+            return word_lower[:-2] + 'ия'
+        return word_lower[:-1]
+    if word_lower.endswith('а') and len(word_lower) > 3:
+        if word_lower.endswith('ия'):
+            return word_lower[:-2] + 'ия'
+        return word_lower[:-1]
+    if word_lower.endswith('я') and len(word_lower) > 3:
+        if word_lower.endswith('ия'):
+            return word_lower[:-2] + 'ия'
+        return word_lower[:-1]
+
+    # Прилагательные: -ый, -ий, -ой, -ая, -ее, -ое
+    if word_lower.endswith('ый') and len(word_lower) > 4:
+        return word_lower[:-2]
+    if word_lower.endswith('ий') and len(word_lower) > 4:
+        if word_lower.endswith('ий') and word_lower not in ['милый', 'новый']:
+            return word_lower[:-2] + 'ий'
+        return word_lower[:-2]
+    if word_lower.endswith('ой') and len(word_lower) > 4:
+        return word_lower[:-2]
+    if word_lower.endswith('ая') and len(word_lower) > 4:
+        return word_lower[:-2] + 'ый'
+    if word_lower.endswith('ее') and len(word_lower) > 4:
+        return word_lower[:-2] + 'ий'
+    if word_lower.endswith('ое') and len(word_lower) > 4:
+        return word_lower[:-2] + 'ый'
+
+    # Глаголы прошедшего времени: -л, -ла, -ло, -ли
+    if word_lower.endswith('л') and len(word_lower) > 4:
+        return word_lower[:-1] + 'ть'
+    if word_lower.endswith('ла') and len(word_lower) > 5:
+        return word_lower[:-2] + 'ть'
+    if word_lower.endswith('ло') and len(word_lower) > 5:
+        return word_lower[:-2] + 'ть'
+    if word_lower.endswith('ли') and len(word_lower) > 5:
+        return word_lower[:-2] + 'ть'
+
+    # Глаголы настоящего времени
+    if word_lower.endswith('ю') and len(word_lower) > 3:
+        if word_lower.endswith('ую') or word_lower.endswith('яю'):
+            return word_lower[:-1] + 'ть'
+        return word_lower[:-1] + 'ть'
+
+    if word_lower.endswith('ешь') and len(word_lower) > 5:
+        return word_lower[:-3] + 'ть'
+    if word_lower.endswith('ишь') and len(word_lower) > 5:
+        return word_lower[:-3] + 'ить'
+    if word_lower.endswith('ет') and len(word_lower) > 4:
+        return word_lower[:-2] + 'ть'
+    if word_lower.endswith('ит') and len(word_lower) > 4:
+        return word_lower[:-2] + 'ить'
+    if word_lower.endswith('ем') and len(word_lower) > 4:
+        return word_lower[:-2] + 'ть'
+    if word_lower.endswith('им') and len(word_lower) > 4:
+        return word_lower[:-2] + 'ить'
+    if word_lower.endswith('ете') and len(word_lower) > 5:
+        return word_lower[:-3] + 'ть'
+    if word_lower.endswith('ите') and len(word_lower) > 5:
+        return word_lower[:-3] + 'ить'
+    if word_lower.endswith('ут') and len(word_lower) > 4:
+        return word_lower[:-2] + 'ть'
+    if word_lower.endswith('ят') and len(word_lower) > 4:
+        return word_lower[:-2] + 'ить'
+
+    # Если ничего не подошло — возвращаем слово как есть
     return word_lower
 
 
@@ -237,7 +316,7 @@ def translate_sentence():
         if not russian_text:
             return jsonify({'success': False, 'error': 'Введите предложение'})
 
-        words = russian_text.replace('?', '').replace('!', '').replace('.', '').replace(',', '').split()
+        words = re.findall(r'[а-яА-ЯёЁa-zA-Z]+', russian_text)
         all_words = get_all_words()
 
         translations = {}
@@ -246,12 +325,10 @@ def translate_sentence():
         for word in words:
             word_lower = word.lower()
 
-            # Проверяем, русское ли слово
             if not is_russian_word(word_lower):
                 translations[word] = word
                 continue
 
-            # Ищем точное совпадение
             found = False
             for item in all_words:
                 if item.get('translation', '').lower() == word_lower:
@@ -259,7 +336,6 @@ def translate_sentence():
                     found = True
                     break
 
-            # Если не найдено — пробуем лемматизацию
             if not found:
                 lemma = get_lemma(word_lower)
                 if lemma != word_lower:
