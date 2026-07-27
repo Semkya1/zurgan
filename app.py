@@ -1,7 +1,7 @@
 from flask import Flask, render_template, request, jsonify
 from datetime import datetime
-import os
 import requests
+import json
 
 app = Flask(__name__)
 
@@ -24,14 +24,15 @@ PARTS_OF_SPEECH = [
 # ===== ФУНКЦИИ РАБОТЫ С БАЗОЙ =====
 
 def get_all_words():
-    """Получить все слова из Supabase"""
     url = f"{SUPABASE_URL}/rest/v1/words?select=*"
     response = requests.get(url, headers=HEADERS)
+    if response.status_code != 200:
+        print(f"Ошибка get_all_words: {response.status_code} - {response.text}")
+        return []
     return response.json()
 
 
 def add_word_to_db(word, translation, part):
-    """Добавить слово в Supabase"""
     url = f"{SUPABASE_URL}/rest/v1/words"
     data = {
         "word": word,
@@ -40,25 +41,23 @@ def add_word_to_db(word, translation, part):
         "added_at": datetime.now().isoformat()
     }
     response = requests.post(url, json=data, headers=HEADERS)
+    print(f"add_word response: {response.status_code} - {response.text}")
     return response.status_code in [200, 201]
 
 
 def delete_word_from_db(word):
-    """Удалить слово из Supabase"""
     url = f"{SUPABASE_URL}/rest/v1/words?word=eq.{word}"
     response = requests.delete(url, headers=HEADERS)
     return response.status_code == 204
 
 
 def search_word_in_db(russian_word):
-    """Найти слова по русскому переводу"""
     url = f"{SUPABASE_URL}/rest/v1/words?translation=ilike.{russian_word}"
     response = requests.get(url, headers=HEADERS)
     return response.json()
 
 
 def filter_words_by_part(part):
-    """Фильтровать слова по части речи"""
     if not part:
         return get_all_words()
     url = f"{SUPABASE_URL}/rest/v1/words?part=eq.{part}"
@@ -82,9 +81,7 @@ def get_words():
 def search_word():
     data = request.json
     russian_word = data.get('word', '').strip().lower()
-
     results = search_word_in_db(russian_word)
-
     if results:
         return jsonify({
             'found': True,
@@ -101,30 +98,34 @@ def search_word():
 
 @app.route('/api/add', methods=['POST'])
 def add_word():
-    data = request.json
-    word = data.get('word', '').strip().lower()
-    translation = data.get('translation', '').strip()
-    part = data.get('part', '').strip()
+    try:
+        data = request.json
+        word = data.get('word', '').strip().lower()
+        translation = data.get('translation', '').strip()
+        part = data.get('part', '').strip()
 
-    if not word or not translation or not part:
-        return jsonify({'success': False, 'error': 'Все поля обязательны'})
+        if not word or not translation or not part:
+            return jsonify({'success': False, 'error': 'Все поля обязательны'})
 
-    # Проверяем, есть ли уже такое слово
-    existing = get_all_words()
-    for item in existing:
-        if item['word'] == word:
-            return jsonify({'success': False, 'error': f'Слово "{word}" уже существует'})
+        # Проверяем, есть ли уже такое слово
+        existing = get_all_words()
+        for item in existing:
+            if item.get('word') == word:
+                return jsonify({'success': False, 'error': f'Слово "{word}" уже существует'})
 
-    if add_word_to_db(word, translation, part):
-        return jsonify({
-            'success': True,
-            'message': f'Слово "{word}" добавлено!',
-            'word': word,
-            'translation': translation,
-            'part': part
-        })
-    else:
-        return jsonify({'success': False, 'error': 'Ошибка при добавлении'})
+        if add_word_to_db(word, translation, part):
+            return jsonify({
+                'success': True,
+                'message': f'Слово "{word}" добавлено!',
+                'word': word,
+                'translation': translation,
+                'part': part
+            })
+        else:
+            return jsonify({'success': False, 'error': 'Ошибка при добавлении в базу'})
+    except Exception as e:
+        print(f"Ошибка в /api/add: {str(e)}")
+        return jsonify({'success': False, 'error': f'Ошибка сервера: {str(e)}'})
 
 
 @app.route('/api/delete/<word>', methods=['DELETE'])
