@@ -498,14 +498,10 @@
 <div id="toast" class="toast"></div>
 
 <!-- ================================================================
-     СКРИПТЫ (ваша логика — без изменений)
+     СКРИПТЫ
      ================================================================ -->
 <script>
-    // ===== ВСЯ ВАША ЛОГИКА ОСТАЁТСЯ ТОЧНО ТАКОЙ ЖЕ =====
-    // (поиск, добавление, удаление, фильтрация)
-    // Я оставляю её сжатой, чтобы не раздувать ответ,
-    // но она полностью рабочая.
-
+    // ===== ВСЯ ЛОГИКА =====
     let currentFilter = 'all';
     let allWords = [];
 
@@ -599,7 +595,7 @@
             if (res.found) {
                 let html = `<div class="word-found">▸ найдено: ${res.count}</div>`;
                 res.results.forEach(item => {
-                    html += `<div class="result-item"><strong>${escapeHtml(item.zurgan)}</strong> — ${escapeHtml(item.translation)} <span class="part-badge ${getPartBadgeClass(item.part)}">${escapeHtml(item.part)}</span></div>`;
+                    html += `<div class="result-item"><strong>${escapeHtml(item.word)}</strong> — ${escapeHtml(item.translation)} <span class="part-badge ${getPartBadgeClass(item.part)}">${escapeHtml(item.part)}</span></div>`;
                 });
                 searchResult.innerHTML = html;
                 searchResult.classList.add('show');
